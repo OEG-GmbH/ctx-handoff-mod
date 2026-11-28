@@ -58,6 +58,36 @@ export function trackFailure(streaks: Map<string, Streak>, key: string, tool: st
   return retryNudgeText(tool, text)
 }
 
+// ---------- A2：Edit 找不到要換的字串，先指出檔案裡最像的那一行 ----------
+// 11-21～28 這類錯誤 314 次，257 次是 old_string 和檔案現況對不上（憑記憶寫的），
+// 連敗 3 次以上 63 段。第一次失敗就把最像的行號與原文附上，模型直接照它改。
+
+export const EDIT_MISS = /String to replace not found/i
+const tokens = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [])
+
+// old_string 第一個非空行在 content 裡最像的那行：行號（從 1 起）與原文；
+// 一個字詞都對不上就回 undefined
+export function nearestLine(content: string, oldString: string): { line: number; text: string } | undefined {
+  const first = oldString.split(/\r?\n/).map(l => l.trim()).find(Boolean)
+  if (!first) return undefined
+  const want = tokens(first)
+  if (want.size === 0) return undefined
+  let best: { line: number; text: string; score: number } | undefined
+  content.split(/\r?\n/).forEach((text, i) => {
+    const have = tokens(text)
+    let shared = 0
+    for (const w of want) if (have.has(w)) shared++
+    const score = shared / want.size
+    if (shared > 0 && (!best || score > best.score)) best = { line: i + 1, text, score }
+  })
+  return best && best.score >= 0.5 ? { line: best.line, text: best.text.trim().slice(0, 160) } : undefined
+}
+
+export const editMissText = (path: string, hit: { line: number; text: string } | undefined) =>
+  hit
+    ? `${tag} 要換的字串和檔案現況對不上。${path} 裡最像的是第 ${hit.line} 行：「${hit.text}」。先用 Read（offset ${Math.max(1, hit.line - 5)}、limit 20）看這段的原文，再照原文改。`
+    : `${tag} 要換的字串在 ${path} 裡找不到相近的行，可能已經被改過或在別的檔。先用 Grep (rg -F) 找出原文所在的檔與行號再改。`
+
 // ---------- B：說完成了，但改檔之後沒有任何驗證 ----------
 
 // 這一輪的工作紀錄：seq 是已完成的工具呼叫序號；lastEdit／lastCheck 是最後一次改檔／驗證通過的序號（0＝沒有）；checkFailed 是最後一次驗證是否失敗

@@ -1,6 +1,6 @@
 // 防呆提醒：同樣的失敗連續兩次、說完成了卻沒驗證
 import { expect, test } from 'claude-code/testing'
-import { claimsDone, doneCheck, doneCheckText, failureSignature, freshWork, isCheckCommand, noteCall, retryNudgeText, trackFailure } from './loops'
+import { claimsDone, doneCheck, doneCheckText, editMissText, failureSignature, freshWork, isCheckCommand, nearestLine, noteCall, retryNudgeText, trackFailure } from './loops'
 import type { Streak, Work } from './loops'
 import { cmd, ctl, say, stop, world } from './test-world'
 
@@ -162,6 +162,23 @@ test('重複失敗：Edit 連敗時透過 tool.call 附上跨檔編輯導引', a
   const r = await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' })
   expect(r.context?.[0]).toContain('Grep (rg -F)')
   expect(r.context?.[0]).toContain('safe-replace.mjs')
+})
+
+test('Edit 找不到字串：第一次失敗就附上檔案裡最像的那一行', async ($, on) => {
+  const w = world(on, 1000)
+  w.files.set('C:/p/a.ts', 'const x = 1\nexport function loadGuards(root: string) {\n  return []\n}\n')
+  ctl.toolReply = e => (e.tool === 'Edit' ? fail('String to replace not found in file.') : undefined)
+  const r = await $.tool.call({ tool: 'Edit', file_path: 'C:/p/a.ts', old_string: 'export function loadGuards(dir) {', new_string: 'x' })
+  expect(r.context?.[0]).toContain('第 2 行')
+  expect(r.context?.[0]).toContain('export function loadGuards(root: string) {')
+})
+
+test('nearestLine：一半以上字詞對上才算，對不上就說找不到相近的行', () => {
+  const content = 'alpha beta\ngamma delta epsilon\n'
+  expect(nearestLine(content, 'gamma delta zeta')).toEqual({ line: 2, text: 'gamma delta epsilon' })
+  expect(nearestLine(content, 'omega psi chi')).toBeUndefined()
+  expect(nearestLine(content, '\n\n')).toBeUndefined()
+  expect(editMissText('a.ts', undefined)).toContain('Grep (rg -F)')
 })
 
 test('重複失敗：和守門提醒並存，守門的 deny 不受影響', async ($, on) => {
