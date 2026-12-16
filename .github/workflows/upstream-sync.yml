@@ -1,5 +1,5 @@
-# Proposes the newest upstream state as a pull request (never merges, never pushes to main).
-# The work is done by the pinned reusable workflow; see its README for the checks.
+# Proposes and, when clean, merges the newest upstream state (auto_merge: a sync pull request without
+# a blocker is merged, nothing is pushed to main directly). The work is done by the pinned reusable workflow; see its README for the checks.
 name: upstream-sync
 
 on:
@@ -17,11 +17,12 @@ permissions: {}
 jobs:
   sync:
     permissions:
-      contents: write        # upstream-sync/* branches only; the sync never writes the base branch
+      contents: write        # pushes upstream-sync/*; the base branch is written only by gh pr merge (auto_merge)
       pull-requests: write
-    uses: OEG-GmbH/fork-tools/.github/workflows/upstream-sync.yml@1680fb1391b06b806e94eae357e296f58581fa2a
+    uses: OEG-GmbH/fork-tools/.github/workflows/upstream-sync.yml@de6e04752cdafb659e558b6f1ec87302d1a7234b
     with:
       upstream: cablate/ctx-handoff-mod
       base: ${{ inputs.base || 'main' }}
       plugin_paths: |
         .
+      auto_merge: true
