@@ -108,6 +108,8 @@ ctx-handoff 是持續成長的長時間工作工具箱：和 Claude 一起工作
 ## 文件
 
 - [使用指南](docs/guide.zh-TW.md)：每個功能的細節、設定、指令、權限、支援的環境、限制、疑難排解與移除。
+- [Claude Code 為何短訊息也狂吃額度？System Reminder 與快取拆解（cablate.com）](https://cablate.com/articles/claude-code-token-drain-system-reminder/?utm_source=github)
+- [逆向拆解 Claude Agent SDK 額度消耗與 Prompt Cache 命中率（cablate.com）](https://cablate.com/articles/reverse-engineer-claude-agent-sdk-hidden-token-cost/?utm_source=github)
 - [更新紀錄](CHANGELOG.zh-TW.md)：每個版本改了什麼、為什麼值得升級。
 - [參與貢獻](CONTRIBUTING.md)：怎麼從原始碼執行、送出修改。問題回報與點子請開 [issue](https://github.com/cablate/ctx-handoff-mod/issues/new/choose)。
 - [安全性](SECURITY.md)：怎麼私下回報漏洞。

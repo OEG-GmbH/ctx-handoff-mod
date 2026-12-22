@@ -20,7 +20,7 @@ import type { DistillSnapshot as DistillSnap, DistillCheckpoint, DistillEndpoint
 import type { Row } from './transcript'
 import { DISTILL_EFFORT, DISTILL_MAX_TOKENS, DISTILL_TIMEOUT_MS, GUARD_MAX_TOKENS, HANDOFF_TIMEOUT_MS, KEEP, DEFER_CAP_EXTRA, DEFER_CAP_RATIO, RELOAD_GRACE_MS, RETRY_MS, RETRY_TURNS, STOPPED, cfg, optionsOf, resetConfig, resolveConfig, settingSource, settingValue, specOf, stepSetting, thresholdOf } from './config'
 import { resetRuntime, rt } from './runtime'
-import { doneCheck, freshWork, noteCall, trackFailure } from './loops'
+import { EDIT_MISS, doneCheck, editMissText, freshWork, nearestLine, noteCall, trackFailure } from './loops'
 import { clearNext, noteStep, peekNext, resolveReplyLang, stopRewrite, takePending } from './lang'
 import { addBackgroundUsage, addStat, awayKey, describeUsage, pendingKey, pruneSeen, statsKey } from './records'
 import type { Away, DistillError, DistillLast, HandoffError, Kind, PendingSubmit, Saved, Stats, Usage } from './records'
@@ -1191,6 +1191,24 @@ function panelActions($: EngineInterface): PanelActions {
 // A 同一個工具連續兩次因同樣原因失敗，在第 2 次的結果後面附一段提醒（context，模型看得到、使用者看不到）；
 // B 記下這一輪的改檔與驗證，給回合結束時的檢查用；
 // C 主對話上一步的說明不是目標語言（watchReply 排的），在這個結果後面附回覆語言提醒
+// Edit 找不到要換的字串：附上檔案裡最像的那一行（loops.ts nearestLine）。讀不到檔就照舊
+async function withEditMiss<R extends { deny?: string; isError?: boolean; text?: string; result?: unknown; context?: readonly string[] }>(
+  $: EngineInterface,
+  e: { tool: string },
+  r: R,
+): Promise<R> {
+  if (!cfg.retryNudge || e.tool !== 'Edit' || r.isError !== true) return r
+  const text = r.text ?? (typeof r.result === 'string' ? r.result : '')
+  const { file_path: path, old_string: old } = e as { file_path?: unknown; old_string?: unknown }
+  if (!EDIT_MISS.test(text) || typeof path !== 'string' || typeof old !== 'string') return r
+  try {
+    const hint = editMissText(path, nearestLine(await $.fs.read(path), old))
+    return { ...r, context: [...(r.context ?? []), hint] }
+  } catch {
+    return r
+  }
+}
+
 function watchCall<R extends { deny?: string; isError?: boolean; text?: string; result?: unknown; context?: readonly string[] }>(
   e: { tool: string },
   r: R,
@@ -1358,7 +1376,7 @@ export const register: Register = on => {
       $.ui.log(t().guard.checkFailed(String(err)))
     }
     await initLang($)
-    if (!matched) return watchCall(e, await next(e))
+    if (!matched) return watchCall(e, await withEditMiss($, e, await next(e)))
     const { hit, text } = matched
     await recordHit($, hit.id, e.tool, text)
     const head = `${tag} ${t().guard.head(hit.id, hit.rule, hit.message)}`
