@@ -108,6 +108,8 @@ Everything is on the panel's Settings tab (`/handoff panel`, then <kbd>5</kbd>),
 ## Documentation
 
 - [Guide](docs/guide.md): every feature in detail, settings, commands, permissions, supported environments, limitations, troubleshooting and uninstalling.
+- [Why Claude Code Drains Quota on Short Messages & How Prompt Caching Works (cablate.com)](https://cablate.com/articles/claude-code-token-drain-system-reminder/?utm_source=github)
+- [Reverse-Engineering Claude Agent SDK Token & Cache Overhead (cablate.com)](https://cablate.com/articles/reverse-engineer-claude-agent-sdk-hidden-token-cost/?utm_source=github)
 - [Changelog](CHANGELOG.md): what changed in each version and why it's worth upgrading.
 - [Contributing](CONTRIBUTING.md): how to run it from source and send changes. Bug reports and ideas go in [issues](https://github.com/cablate/ctx-handoff-mod/issues/new/choose).
 - [Security](SECURITY.md): how to report a vulnerability privately.
